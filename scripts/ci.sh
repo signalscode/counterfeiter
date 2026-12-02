@@ -31,6 +31,13 @@ if output=$(git status --porcelain) && [ ! -z "$output" ]; then
   exit 1
 fi
 
+# the same fakes again, generated for all packages at once by one process
+echo
+echo "Generating fakes for all packages in one process..."
+echo
+${GOCOMMAND} run . -generate -q ./...
+./scripts/checkclean.sh
+
 # run the tests using the fakes
 echo
 echo "Running tests..."

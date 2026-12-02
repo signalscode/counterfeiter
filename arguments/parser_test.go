@@ -544,6 +544,24 @@ func testParsingArguments(t *testing.T, when spec.G, it spec.S) {
 			Expect(parsedArgs.TestPackage).To(BeTrue())
 		})
 
+		it("has no package patterns", func() {
+			Expect(parsedArgs.Patterns).To(BeEmpty())
+		})
+
+		when("package patterns follow the flags", func() {
+			it.Before(func() {
+				args = []string{"counterfeiter", "-generate", "-q", "./...", "./cmd/foo"}
+				justBefore()
+			})
+
+			it("keeps them as the packages whose directives are generated", func() {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(parsedArgs.GenerateMode).To(BeTrue())
+				Expect(parsedArgs.Quiet).To(BeTrue())
+				Expect(parsedArgs.Patterns).To(Equal([]string{"./...", "./cmd/foo"}))
+			})
+		})
+
 		when("the fake name template does not parse", func() {
 			it.Before(func() {
 				args = []string{"counterfeiter", "-generate", "-fake-name-template", "{{.TargetName"}

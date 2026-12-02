@@ -473,6 +473,67 @@ func testGenerator(t *testing.T, when spec.G, it spec.S) {
 		})
 	})
 
+	when("preloading packages with Cache.Preload()", func() {
+		var seeded, samepackage string
+
+		it.Before(func() {
+			var err error
+			seeded, err = filepath.Abs(filepath.Join("..", "fixtures", "seeded"))
+			g.Expect(err).NotTo(HaveOccurred())
+			samepackage, err = filepath.Abs(filepath.Join("..", "fixtures", "samepackage"))
+			g.Expect(err).NotTo(HaveOccurred())
+		})
+
+		it("loads several directories at once and keeps each one's packages apart", func() {
+			c := &Cache{}
+			g.Expect(c.Preload("", []string{seeded, samepackage})).To(Succeed())
+
+			for dir, name := range map[string]string{seeded: "seeded", samepackage: "samepackage"} {
+				p, ok := c.Load(dir)
+				g.Expect(ok).To(BeTrue(), dir)
+				g.Expect(p).NotTo(BeEmpty())
+				g.Expect(p[0].Name).To(Equal(name))
+				for _, pkg := range p {
+					g.Expect(packageDir(pkg)).To(Equal(dir))
+				}
+			}
+		})
+
+		it("lets NewFake use the preloaded packages without loading them again", func() {
+			c := &Cache{}
+			g.Expect(c.Preload("", []string{seeded})).To(Succeed())
+
+			// A working directory that does not exist makes any load fail.
+			missing := filepath.Join(t.TempDir(), "missing")
+			preloaded, err := NewFake(InterfaceOrFunction, "Sower", seeded, "FakeSower", "fakes", "", missing, c, WithDestinationDir(t.TempDir()))
+			g.Expect(err).NotTo(HaveOccurred())
+			got, err := preloaded.Generate(true)
+			g.Expect(err).NotTo(HaveOccurred())
+
+			loaded, err := NewFake(InterfaceOrFunction, "Sower", seeded, "FakeSower", "fakes", "", "", &Cache{}, WithDestinationDir(t.TempDir()))
+			g.Expect(err).NotTo(HaveOccurred())
+			want, err := loaded.Generate(true)
+			g.Expect(err).NotTo(HaveOccurred())
+
+			g.Expect(string(got)).To(Equal(string(want)))
+		})
+
+		it("leaves a directory that cannot be loaded for NewFake to report", func() {
+			c := &Cache{}
+			missing := filepath.Join(seeded, "missing")
+			g.Expect(c.Preload("", []string{seeded, missing})).To(Succeed())
+
+			_, ok := c.Load(seeded)
+			g.Expect(ok).To(BeTrue())
+			_, ok = c.Load(missing)
+			g.Expect(ok).To(BeFalse())
+		})
+
+		it("does nothing when there are no directories", func() {
+			g.Expect((&Cache{}).Preload("", nil)).To(Succeed())
+		})
+	})
+
 	when("helper functions", func() {
 		when("unexport()", func() {
 			it("is a no-op on an empty string", func() {

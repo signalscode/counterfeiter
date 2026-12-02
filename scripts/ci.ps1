@@ -31,6 +31,15 @@ if ($LASTEXITCODE -ne 0) {
   ExitWithCode -exitcode $LASTEXITCODE
 }
 
+echo "generating fakes for all packages in one process..."
+echo "-------------------"
+echo ""
+
+go run . -generate -q ./...
+if ($LASTEXITCODE -ne 0) {
+  ExitWithCode -exitcode $LASTEXITCODE
+}
+
 echo "running tests..."
 echo "----------------"
 echo ""

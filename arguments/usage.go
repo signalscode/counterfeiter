@@ -59,6 +59,18 @@ OPTIONS
 		alongside -generate are the defaults for every directive. A directive's
 		own flags take precedence.
 
+		Package patterns after -generate, as "go list" takes them, generate
+		the directives of every matching package in one process, loading the
+		packages they fake together and writing the fakes concurrently. That is
+		much faster than running "go generate" over many packages. A package's
+		own "//go:generate ... -generate" line supplies the defaults for its
+		directives, ahead of the flags on the command line. A directive cannot
+		use a file that another directive writes in the same run.
+
+	example:
+		# generates the directives of every package in the module
+		counterfeiter -generate ./...
+
 	example:
 		# every fake goes into ./fake and is named after its interface
 		//go:generate go tool counterfeiter -generate -o fake -fake-name-template {{.TargetName}}

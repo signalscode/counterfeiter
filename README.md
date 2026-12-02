@@ -89,6 +89,19 @@ Writing `FakeMySpecialInterface` to `foofakes/fake_my_special_interface.go`... D
 Writing `FakeMyOtherInterface` to `foofakes/fake_my_other_interface.go`... Done
 ```
 
+### Generating a whole module faster
+
+`go generate ./...` starts one `counterfeiter` process per package, and each one loads the packages it fakes on its own. In a module with a hundred packages of fakes that is most of the run. Give `counterfeiter -generate` the packages instead, and it generates all of their directives in one process: the packages they fake are loaded together, and the fakes are written concurrently.
+
+```shell
+$ go generate -skip 'counterfeiter.* -generate' ./...   # every other generator, if you have any
+$ go run github.com/maxbrunsfeld/counterfeiter/v6 -generate ./...
+```
+
+Patterns are the ones `go list` takes, and are resolved in the current module. Each package's own `//go:generate ... -generate` line is still read for its defaults (`-o`, `-header`, `-q`, `-test`, `-fake-name-template`), ahead of the same flags on the command line. The `go:generate` lines stay where they are, so `go generate` in a single package keeps working.
+
+All the packages are loaded before any fake is written, so a directive cannot fake something that another directive writes in the same run, a `-p` shim for example. Run the generators that produce those first, as above. Fakes are reported as they finish, so their order varies from run to run, and an error names the directive it came from.
+
 ## Defaults
 
 `MySpecialInterface` above is declared in package `foo`, so `//counterfeiter:generate . MySpecialInterface` produces:
@@ -376,6 +389,18 @@ OPTIONS
 		The -o, -fake-name-template, -header, -q and -test flags given
 		alongside -generate are the defaults for every directive. A directive's
 		own flags take precedence.
+
+		Package patterns after -generate, as "go list" takes them, generate
+		the directives of every matching package in one process, loading the
+		packages they fake together and writing the fakes concurrently. That is
+		much faster than running "go generate" over many packages. A package's
+		own "//go:generate ... -generate" line supplies the defaults for its
+		directives, ahead of the flags on the command line. A directive cannot
+		use a file that another directive writes in the same run.
+
+	example:
+		# generates the directives of every package in the module
+		counterfeiter -generate ./...
 
 	example:
 		# every fake goes into ./fake and is named after its interface

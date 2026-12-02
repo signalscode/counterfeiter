@@ -18,27 +18,44 @@ func (f *Fake) loadPackages(c Cacher, workingDir string) error {
 	log.Println("loading packages...")
 	p, ok := c.Load(f.TargetPackage)
 	if ok {
-		f.Packages = p
-		log.Printf("loaded %v packages from cache\n", len(f.Packages))
-		return nil
-	}
-	importPath := f.TargetPackage
-	if !filepath.IsAbs(importPath) {
-		ctx := getBuildContext(workingDir)
-		bp, err := ctx.Import(f.TargetPackage, workingDir, build.FindOnly)
+		log.Printf("loaded %v packages from cache\n", len(p))
+	} else {
+		importPath := f.TargetPackage
+		if !filepath.IsAbs(importPath) {
+			ctx := getBuildContext(workingDir)
+			bp, err := ctx.Import(f.TargetPackage, workingDir, build.FindOnly)
+			if err != nil {
+				return err
+			}
+			importPath = bp.ImportPath
+		}
+		var err error
+		p, err = loadPackageRoots(workingDir, importPath)
 		if err != nil {
 			return err
 		}
-		importPath = bp.ImportPath
+		c.Store(f.TargetPackage, p)
+		log.Printf("loaded %v packages\n", len(p))
 	}
-	p, err := packages.Load(&packages.Config{
+	return f.useLoadedPackages(p)
+}
+
+// loadPackageRoots loads the packages matching patterns, and their test
+// variants, for the generator to read their types. One call can load many
+// packages: that is much cheaper than one call per package, since go list
+// builds the export data of the dependencies they share only once.
+func loadPackageRoots(workingDir string, patterns ...string) ([]*packages.Package, error) {
+	return packages.Load(&packages.Config{
 		Mode:  packages.NeedName | packages.NeedFiles | packages.NeedImports | packages.NeedTypes | packages.NeedSyntax,
 		Dir:   workingDir,
 		Tests: true,
-	}, importPath)
-	if err != nil {
-		return err
-	}
+	}, patterns...)
+}
+
+// useLoadedPackages makes p, the packages loaded for the target, the packages
+// to search, and sorts out the errors go/packages reported for them.
+func (f *Fake) useLoadedPackages(p []*packages.Package) error {
+	var err error
 	for i := range p {
 		for j := range p[i].Errors {
 			e := p[i].Errors[j]
@@ -73,8 +90,6 @@ func (f *Fake) loadPackages(c Cacher, workingDir string) error {
 		return err
 	}
 	f.Packages = p
-	c.Store(f.TargetPackage, p)
-	log.Printf("loaded %v packages\n", len(f.Packages))
 	return nil
 }
 

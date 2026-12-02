@@ -62,4 +62,31 @@ func testRegexp(t *testing.T, when spec.G, it spec.S) {
 			}
 		}
 	})
+	it("finds the arguments of a -generate invocation in a go:generate line", func() {
+		lines := map[string][]string{
+			"//go:generate go run github.com/maxbrunsfeld/counterfeiter/v6 -generate":                                                     {"-generate"},
+			"//go:generate go tool counterfeiter -generate":                                                                               {"-generate"},
+			"//go:generate counterfeiter -header ../h.txt -generate":                                                                      {"-header", "../h.txt", "-generate"},
+			"//go:generate /usr/local/bin/counterfeiter -generate -q":                                                                     {"-generate", "-q"},
+			"//go:generate go run github.com/maxbrunsfeld/counterfeiter/v6 -generate -fake-name-template \"The{{.TargetName}} Imposter\"": {"-generate", "-fake-name-template", "The{{.TargetName}} Imposter"},
+		}
+		for line, want := range lines {
+			got, ok := generateLineArgs(line)
+			Expect(ok).To(BeTrue(), line)
+			Expect(got).To(Equal(want), line)
+		}
+	})
+
+	it("ignores go:generate lines that are not a -generate invocation of counterfeiter", func() {
+		for _, line := range []string{
+			"//go:generate go run github.com/maxbrunsfeld/counterfeiter/v6 -o fakes . Intf",
+			"//go:generate stringer -type=Enum",
+			"//go:generate go run example.com/tool -generate",
+			"//counterfeiter:generate . Intf",
+			"// go:generate counterfeiter -generate",
+		} {
+			_, ok := generateLineArgs(line)
+			Expect(ok).To(BeFalse(), line)
+		}
+	})
 }

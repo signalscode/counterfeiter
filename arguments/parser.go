@@ -127,6 +127,7 @@ func New(args []string, workingDir string, evaler Evaler, stater Stater, opts ..
 		// Keep the raw flag values: they become the defaults for every directive.
 		result.OutputPath = outputPath
 		result.FakeNameTemplate = fakeNameTemplateText
+		result.Patterns = without(fs.Args(), "-")
 		return result, nil
 	}
 	// "-" only asks for stdout; it is not a source path or an interface.
@@ -322,6 +323,10 @@ type ParsedArguments struct {
 	GenerateMode  bool
 	Quiet         bool
 	TestPackage   bool // write the fake into the external test package (<package>_test) of its directory
+
+	// Patterns are the packages, as "go list" names them, whose directives a
+	// -generate invocation generates. When empty, it is the current directory.
+	Patterns []string
 
 	HeaderFile       string
 	FakeNameTemplate string // text/template for FakeImplName, evaluated against {{.TargetName}}
